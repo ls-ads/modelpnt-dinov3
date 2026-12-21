@@ -71,3 +71,12 @@ TensorRT reached 69.44 inputs/s at 16. At 32, ONNX Runtime passed at
 find an implementation for a graph node. The sweep correctly returned
 a failure. Each size uses its own matched PyTorch reference. These tests
 do not establish cross-batch equivalence for a given image.
+
+A [second batch-32 build](results/batch32.json) passed both runtimes with
+a 12288 MiB workspace. TensorRT reached 69.73 inputs/s, a 0.4% gain over
+batch 16 with 4096 MiB. The two runs differ in both batch and workspace.
+Use batch 16 when the smaller workspace or shorter latency matters.
+
+```sh
+python build.py --weights /tmp/checkpoint --out /tmp/wide --precision fp16 --batch 32 --level 3 --workspace-mib 12288
+```
