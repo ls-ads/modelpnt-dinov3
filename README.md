@@ -34,3 +34,12 @@ maximum relative L2 0.02. The report contains compiler versions, input profile,
 source and artifact hashes, build time, and median CUDA time after three
 warmups. These checks do not certify mesh quality or throughput of the pipeline.
 A failed report must never be deployed.
+
+## Graph compatibility
+
+From compiler/ run `python -B test_graph.py --depth 24 --batch 1 --precision fp16 --level 3`
+to exercise a full-depth randomly initialized encoder. Omit the arguments
+for a one-layer smoke test at batches one and two. The temporary directory
+and generated engines are discarded. This fixture can pass while a trained
+checkpoint fails conversion, so always test the authorized weights with
+build.py before using a profile.
