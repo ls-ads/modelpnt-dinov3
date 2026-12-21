@@ -1,0 +1,36 @@
+# modelpnt-dinov3
+
+Experimental 512-pixel TRELLIS.2 conditioning encoder. Obtain authorized
+[ViT-L/16 weights](https://huggingface.co/facebook/dinov3-vitl16-pretrain-lvd1689m)
+at the revision in compiler/model.json. Supply config.json and
+model.safetensors. Inputs are normalized RGB tensors. Contract tests alone
+do not validate a gated checkpoint.
+
+The compiler contains no weights or generated engines. Review the upstream
+terms and adapter before running. Keep inputs and generated artifacts private.
+
+## Rebuild
+
+Use Linux x86-64, Python 3.12.11 and an NVIDIA driver compatible with CUDA
+12.4. Install in a fresh virtual environment. Direct dependencies are pinned,
+transitive dependencies can vary.
+
+```sh
+uv pip install --index-strategy unsafe-best-match --index https://download.pytorch.org/whl/cu124 --index https://pypi.nvidia.com -r compiler/requirements.txt
+cd compiler
+python -B -m unittest discover
+# Supply the authorized snapshot at /tmp/checkpoint first.
+python build.py --weights /tmp/checkpoint --out /tmp/private-build --precision fp16 --batch 1 --level 5
+```
+
+The default device is A100 SM80. To target another device, rebuild there
+with the GPU name token and compute capability (e.g. --gpu L4 --sm 89).
+Select --precision fp32, fp16 or bf16 and --batch 1, 2, 4, 8, 16 or 32
+subject to available memory. --workspace-mib controls TensorRT workspace.
+Unvalidated combinations are experiments. Do not reuse plans on other devices.
+
+Both runtimes must pass two synthetic examples, minimum item cosine 0.999 and
+maximum relative L2 0.02. The report contains compiler versions, input profile,
+source and artifact hashes, build time, and median CUDA time after three
+warmups. These checks do not certify mesh quality or throughput of the pipeline.
+A failed report must never be deployed.
