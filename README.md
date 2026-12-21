@@ -20,7 +20,7 @@ uv pip install --index-strategy unsafe-best-match --index https://download.pytor
 cd compiler
 python -B -m unittest discover
 # Supply the authorized snapshot at /tmp/checkpoint first.
-python build.py --weights /tmp/checkpoint --out /tmp/private-build --precision fp16 --batch 1 --level 5
+python build.py --weights /tmp/checkpoint --out /tmp/private-build --precision fp16 --batch 1 --level 3
 ```
 
 The default device is A100 SM80. To target another device, rebuild there
@@ -43,3 +43,20 @@ for a one-layer smoke test at batches one and two. The temporary directory
 and generated engines are discarded. This fixture can pass while a trained
 checkpoint fails conversion, so always test the authorized weights with
 build.py before using a profile.
+
+## A100 checkpoint test
+
+The [trained encoder run](results/a100.json) used the pinned checkpoint,
+a 512 × 512 generated tensor and its horizontal flip. Median warm batch-one
+times over 15 samples were 74.03 ms for the FP32 PyTorch math reference,
+31.93 ms for ONNX Runtime CUDA and 16.87 ms for TensorRT. The largest
+relative L2 differences were 0.056% and 0.124% respectively. These are
+component checks on generated inputs. Image-conditioned mesh equivalence
+and speed relative to an optimized PyTorch implementation remain unverified.
+
+Full FP16 failed the output check before export. Full BF16 hit an exporter
+error involving ComplexDouble. With FP16 projections, enabling global
+TensorRT FP16 still failed validation. The current adapter casts the linear
+projections only and preserves FP32 normalization, patch convolution and
+residual additions. Strong typing keeps TensorRT from overriding the graph
+precision. Use the level-three FP16 example above to reproduce this profile.

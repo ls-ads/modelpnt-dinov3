@@ -1,0 +1,62 @@
+{
+  "gpu": "A100-SXM4-40GB",
+  "torch": "2.6.0+cu124",
+  "batch": 1,
+  "precision": "FP16 projections, FP32 residual stream",
+  "inputs": "Seed 42, random normalized-space tensor and its horizontal flip, trained checkpoint at compiler/model.json",
+  "result": {
+    "state": "pass",
+    "native": {
+      "cuda_median_ms": 74.029052734375,
+      "samples": 15,
+      "items_per_second": 13.508210129178854
+    },
+    "onnx": {
+      "state": "pass",
+      "version": "1.21.0",
+      "optimization": "ORT_ENABLE_ALL",
+      "tf32": false,
+      "build_s": 1.8148812479998924,
+      "parity": [
+        {
+          "cosine_min": 0.9999998807907104,
+          "max_abs": 0.022613525390625,
+          "relative_l2_max": 0.0005383316893130541
+        },
+        {
+          "cosine_min": 0.9999998807907104,
+          "max_abs": 0.016757965087890625,
+          "relative_l2_max": 0.000556512619368732
+        }
+      ],
+      "cuda_median_ms": 31.927295684814453,
+      "samples": 15,
+      "items_per_second": 31.321161988537256
+    },
+    "trt": {
+      "state": "pass",
+      "version": "10.9.0.34",
+      "engine_sha256": "4c59d55160fdcd53d17a1e0529cc22e64de6eab96f8a221ca8170f4fafa34edb",
+      "strongly_typed": true,
+      "layers": 341,
+      "level": 3,
+      "workspace_mib": 4096,
+      "build_s": 35.60018623299993,
+      "parity": [
+        {
+          "cosine_min": 0.9999993443489075,
+          "max_abs": 0.031021595001220703,
+          "relative_l2_max": 0.00119185377843678
+        },
+        {
+          "cosine_min": 0.9999991655349731,
+          "max_abs": 0.028497695922851562,
+          "relative_l2_max": 0.0012311680475249887
+        }
+      ],
+      "cuda_median_ms": 16.866304397583008,
+      "samples": 15,
+      "items_per_second": 59.28981099993091
+    }
+  }
+}

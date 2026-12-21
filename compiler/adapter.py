@@ -56,4 +56,23 @@ def features(model, profile):
 
 def convert(model, profile):
     import torch
-    return model.to(dtype={"fp32": torch.float32, "fp16": torch.float16, "bf16": torch.bfloat16}[profile.precision])
+    if profile.precision == "fp32":
+        return model.float()
+    dtype = {"fp16": torch.float16, "bf16": torch.bfloat16}[profile.precision]
+
+    class Projection(torch.nn.Module):
+        def __init__(self, op):
+            super().__init__()
+            self.op = op.to(dtype=dtype)
+
+        def forward(self, x):
+            return self.op(x.to(dtype)).float()
+
+    # Preserve the residual stream, normalization, positional encoding and
+    # patch convolution in FP32. Only cast inputs to the linear projections.
+    for layer in model.net.layer:
+        for parent in list(layer.modules()):
+            for name, child in list(parent.named_children()):
+                if isinstance(child, torch.nn.Linear):
+                    setattr(parent, name, Projection(child))
+    return model.eval()

@@ -54,14 +54,14 @@ def trt_runner(torch, graph, output, profile, facts):
 
     logger = trt.Logger(trt.Logger.ERROR)
     builder = trt.Builder(logger)
-    network = builder.create_network(1 << int(trt.NetworkDefinitionCreationFlag.EXPLICIT_BATCH))
+    network = builder.create_network(1 << int(trt.NetworkDefinitionCreationFlag.STRONGLY_TYPED))
     parser = trt.OnnxParser(network, logger)
     if not parser.parse_from_file(str(graph)):
         raise RuntimeError(f"TensorRT rejected graph ({parser.num_errors} parser errors)")
     cfg = builder.create_builder_config()
     cfg.clear_flag(trt.BuilderFlag.TF32)
-    if profile.precision != "fp32":
-        cfg.set_flag(getattr(trt.BuilderFlag, profile.precision.upper()))
+    # Keep explicit projection casts. Allowing global FP16 can overflow
+    # the trained encoder's residual stream even when ONNX passes.
     cfg.builder_optimization_level = profile.level
     cfg.set_memory_pool_limit(trt.MemoryPoolType.WORKSPACE, profile.workspace_mib << 20)
     cache = cfg.create_timing_cache(b"")
@@ -79,7 +79,7 @@ def trt_runner(torch, graph, output, profile, facts):
         raise RuntimeError("engine could not be deserialized")
     context = engine.create_execution_context()
     facts.update(version=trt.__version__, engine_sha256=digest(binary),
-                 layers=engine.num_layers, level=profile.level, workspace_mib=profile.workspace_mib)
+                 strongly_typed=True, layers=engine.num_layers, level=profile.level, workspace_mib=profile.workspace_mib)
     if (context is None or tuple(engine.get_tensor_shape("result")) != tuple(output.shape)
             or engine.get_tensor_dtype("result") != trt.float32):
         raise ValueError("engine output contract")
