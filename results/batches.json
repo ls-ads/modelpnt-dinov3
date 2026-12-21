@@ -1,0 +1,153 @@
+{
+  "gpu": "A100-SXM4-40GB",
+  "torch": "2.6.0+cu124",
+  "trt": "10.9.0.34",
+  "ort": "1.21.0",
+  "compiler": "c55ec56ed1264de16cdfbf298e79dbb089372760",
+  "samples": 15,
+  "workspace_mib": 4096,
+  "inputs": "Generated RGB tensors and flips from seed 42. Each batch uses its own FP32 math reference. Relative errors compare each item to the matching batch.",
+  "results": [
+    {
+      "batch": 1,
+      "state": "pass",
+      "precision": "fp16",
+      "level": 3,
+      "native": {
+        "cuda_median_ms": 74.02291107177734,
+        "items_per_second": 13.509330902027564
+      },
+      "onnx": {
+        "state": "pass",
+        "cuda_median_ms": 31.874048233032227,
+        "items_per_second": 31.373485811685004,
+        "max_l2": 0.000556512619368732,
+        "min_cosine": 0.9999998807907104
+      },
+      "trt": {
+        "state": "pass",
+        "cuda_median_ms": 16.838655471801758,
+        "items_per_second": 59.38716435374627,
+        "max_l2": 0.0012311680475249887,
+        "min_cosine": 0.9999991655349731
+      }
+    },
+    {
+      "batch": 2,
+      "state": "pass",
+      "precision": "fp16",
+      "level": 3,
+      "native": {
+        "cuda_median_ms": 138.81036376953125,
+        "items_per_second": 14.408146090018375
+      },
+      "onnx": {
+        "state": "pass",
+        "cuda_median_ms": 52.16972732543945,
+        "items_per_second": 38.336408920135234,
+        "max_l2": 0.0005408778670243919,
+        "min_cosine": 0.9999998807907104
+      },
+      "trt": {
+        "state": "pass",
+        "cuda_median_ms": 31.281152725219727,
+        "items_per_second": 63.93626275759157,
+        "max_l2": 0.0004930967697873712,
+        "min_cosine": 0.9999998807907104
+      }
+    },
+    {
+      "batch": 4,
+      "state": "pass",
+      "precision": "fp16",
+      "level": 3,
+      "native": {
+        "cuda_median_ms": 260.9848327636719,
+        "items_per_second": 15.326561155460315
+      },
+      "onnx": {
+        "state": "pass",
+        "cuda_median_ms": 96.83763122558594,
+        "items_per_second": 41.30625614624845,
+        "max_l2": 0.0009765470749698579,
+        "min_cosine": 0.9999995827674866
+      },
+      "trt": {
+        "state": "pass",
+        "cuda_median_ms": 58.31884765625,
+        "items_per_second": 68.58846086221187,
+        "max_l2": 0.0015776802320033312,
+        "min_cosine": 0.9999988079071045
+      }
+    },
+    {
+      "batch": 8,
+      "state": "pass",
+      "precision": "fp16",
+      "level": 3,
+      "native": {
+        "cuda_median_ms": 496.17816162109375,
+        "items_per_second": 16.1232408412791
+      },
+      "onnx": {
+        "state": "pass",
+        "cuda_median_ms": 190.39129638671875,
+        "items_per_second": 42.018727493459416,
+        "max_l2": 0.0008850581361912191,
+        "min_cosine": 0.9999995231628418
+      },
+      "trt": {
+        "state": "pass",
+        "cuda_median_ms": 116.08064270019531,
+        "items_per_second": 68.91760601861778,
+        "max_l2": 0.0027319341897964478,
+        "min_cosine": 0.9999963045120239
+      }
+    },
+    {
+      "batch": 16,
+      "state": "pass",
+      "precision": "fp16",
+      "level": 3,
+      "native": {
+        "cuda_median_ms": 988.0330200195312,
+        "items_per_second": 16.193790769951914
+      },
+      "onnx": {
+        "state": "pass",
+        "cuda_median_ms": 370.4760437011719,
+        "items_per_second": 43.18767777844684,
+        "max_l2": 0.0008850580779835582,
+        "min_cosine": 0.9999996423721313
+      },
+      "trt": {
+        "state": "pass",
+        "cuda_median_ms": 230.4174041748047,
+        "items_per_second": 69.43919908003869,
+        "max_l2": 0.00286551914177835,
+        "min_cosine": 0.9999958872795105
+      }
+    },
+    {
+      "batch": 32,
+      "state": "rejected",
+      "precision": "fp16",
+      "level": 3,
+      "native": {
+        "cuda_median_ms": 1934.0113525390625,
+        "items_per_second": 16.545921490062025
+      },
+      "onnx": {
+        "state": "pass",
+        "cuda_median_ms": 724.7841186523438,
+        "items_per_second": 44.151077785065816,
+        "max_l2": 0.0006408953340724111,
+        "min_cosine": 0.9999997615814209
+      },
+      "trt": {
+        "state": "error",
+        "error": "RuntimeError"
+      }
+    }
+  ]
+}

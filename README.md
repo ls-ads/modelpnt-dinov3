@@ -60,3 +60,14 @@ TensorRT FP16 still failed validation. The current adapter casts the linear
 projections only and preserves FP32 normalization, patch convolution and
 residual additions. Strong typing keeps TensorRT from overriding the graph
 precision. Use the level-three FP16 example above to reproduce this profile.
+
+## Tensor batches
+
+The [six-size sweep](results/batches.json) used the same checkpoint with
+the [modelpnt encodergrid action](https://github.com/ls-ads/modelpnt/tree/13f5fce/tools/colab_compile)
+and 4096 MiB workspace. Both backends passed sizes 1, 2, 4, 8 and 16.
+TensorRT reached 69.44 inputs/s at 16. At 32, ONNX Runtime passed at
+44.15 inputs/s and TensorRT 10.9 reported builder error 10, unable to
+find an implementation for a graph node. The sweep correctly returned
+a failure. Each size uses its own matched PyTorch reference. These tests
+do not establish cross-batch equivalence for a given image.
