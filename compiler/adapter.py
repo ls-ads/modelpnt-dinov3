@@ -19,6 +19,11 @@ def load(root, profile):
     config = DINOv3ViTConfig.from_json_file(str(root/"config.json"))
     model = DINOv3ViTModel(config)
     model.load_state_dict(load_file(str(path)), strict=True)
+    return features(model, profile)
+
+
+def features(model, profile):
+    import torch
     model.eval().cuda()
     sample = torch.randn(profile.batch, 3, 512, 512, device="cuda")
 
@@ -37,7 +42,16 @@ def load(root, profile):
                 h = layer(h, position_embeddings=(self.cos, self.sin))
             return torch.nn.functional.layer_norm(h.float(), (1024,))
 
-    return Features(), [(sample,), (sample.flip(-1).contiguous(),)]
+    wrapper = Features()
+    with torch.no_grad():
+        # The pinned upstream path omits the final affine model norm.
+        hidden = model.embeddings(sample, bool_masked_pos=None)
+        pos = model.rope_embeddings(sample)
+        for layer in model.layer:
+            hidden = layer(hidden, position_embeddings=pos)
+        expected = torch.nn.functional.layer_norm(hidden, (1024,))
+        torch.testing.assert_close(wrapper(sample), expected)
+    return wrapper, [(sample,), (sample.flip(-1).contiguous(),)]
 
 
 def convert(model, profile):
