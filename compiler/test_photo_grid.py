@@ -35,9 +35,17 @@ class EncoderPhotos(unittest.TestCase):
         self.assertGreater(ordered([x, x], pair)[1], .1)
         with self.assertRaises(ValueError):
             ordered([x, x], Profile(batch=2, image_size=1024))
-        for p in (Profile(image_size=1024), Profile(batch=4)):
-            with self.assertRaises(ValueError):
-                samples(images, p)
+        with self.assertRaises(ValueError):
+            samples(images, Profile(image_size=1024))
+        wide = Profile(batch=4)
+        front, back = samples(images, wide)
+        self.assertTrue(torch.equal(front[0], images.repeat(2,1,1,1)))
+        self.assertTrue(torch.equal(front[0], back[0].flip(0)))
+        many = x.repeat(2,1,1)
+        self.assertTrue(torch.equal(ordered([many, many.flip(0)], wide)[0], x))
+        many[3] *= -1
+        with self.assertRaises(ValueError):
+            ordered([many, many.flip(0)], wide)
         with self.assertRaises(ValueError):
             samples(images[:1].expand_as(images), pair)
         images[0, 0, 0, 0] = float("nan")

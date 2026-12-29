@@ -20,9 +20,8 @@ def samples(crops, profile):
         raise ValueError("need distinct photos")
     if profile.batch == 1:
         return [(x.contiguous(),) for x in crops.split(1)]
-    if profile.batch == 2:
-        return [(crops.contiguous(),), (crops.flip(0).contiguous(),)]
-    raise ValueError("paired photos need batch one or two")
+    pair = crops.repeat(profile.batch//2, 1, 1, 1)
+    return [(pair.contiguous(),), (pair.flip(0).contiguous(),)]
 
 
 def ordered(outputs, profile):
@@ -30,14 +29,20 @@ def ordered(outputs, profile):
         raise ValueError("unexpected feature shapes")
     if profile.batch == 1:
         return torch.cat(outputs), 0.
-    if profile.batch != 2:
-        raise ValueError("invalid batch")
+    # Repeated crops exercise scheduling and memory. Check every matched
+    # slot, retaining one pair only after proving identical copies.
+    for result in outputs:
+        for pair in result.split(2):
+            if not torch.equal(pair, result[:2]):
+                raise ValueError("inconsistent repeated features")
     delta = compare(torch, outputs[1].flip(0), outputs[0])["relative_l2_max"]
-    return outputs[0], delta
+    return outputs[0][:2], delta
 
 
 def run(weights, folder, crops, size, batch, level, attention="standard"):
-    profile = Profile(image_size=size, batch=batch, level=level, precision="fp16", attention=attention)
+    workspace = 12288 if batch == 32 else 4096
+    profile = Profile(image_size=size, batch=batch, level=level, precision="fp16", attention=attention,
+                      workspace_mib=workspace)
     photos = load_file(str(crops))["native"]
     cases = samples(photos, profile)
     outputs = {}
@@ -59,10 +64,14 @@ def run(weights, folder, crops, size, batch, level, attention="standard"):
         result[key] = dict(ms=report[key]["cuda_median_ms"], images_s=report[key]["items_per_second"],
                            order_l2=order_error, photo_l2=[v["relative_l2_max"] for v in scores],
                            cosine=[v["cosine_min"] for v in scores])
-    if batch == 2:
+    result["workspace_mib"] = workspace
+    if batch >= 2:
         single = load_file(str(folder/"photos-1.safetensors"))
         for key in vectors:
             result[key]["batch_l2"] = compare(torch, vectors[key], single[key])["relative_l2_max"]
+            result[key]["serial_l2"] = compare(torch, vectors[key], single["native"])["relative_l2_max"]
+            if max(result[key]["serial_l2"], result[key]["batch_l2"]) > .02:
+                raise ValueError("single-item reference drift")
     save_file(vectors, str(folder/f"photos-{batch}.safetensors"))
     print(json.dumps(result, allow_nan=False), flush=True)
 

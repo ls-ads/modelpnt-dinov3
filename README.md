@@ -150,3 +150,37 @@ attention nodes. Maximum per-image relative L2 was 0.055% for ONNX Runtime
 and 0.354% for TensorRT, rounded up. Faster attention increased the maximum
 feature difference for both runtimes. These timings measure encoder
 execution only. Validate downstream geometry before selecting a variant.
+
+### Batch width sweep
+
+Use modelpnt width512 and width1024 to reproduce the [batch measurements](results/attention-widths.json).
+Each builds new FP16 projection and attention profiles at level 3 on
+one A100-SXM4 40 GB. Run photo_grid.py as above in increasing order
+from batch one, with the attention argument fp16. Use a fresh folder
+per resolution. The two input crops alternate, then the order reverses.
+Every repeated pair within one output must be identical. The program
+checks each backend against its own single-photo run and against serial
+PyTorch. Batch 32 uses 12288 MiB of builder workspace, all others 4096.
+
+| Pixels | Batch | PyTorch math images/s | ONNX Runtime images/s | TensorRT images/s |
+| ---: | ---: | ---: | ---: | ---: |
+| 512 | 1 | 13.460 | 60.856 | 126.350 |
+| 512 | 2 | 14.383 | 78.669 | 150.240 |
+| 512 | 4 | 15.261 | 90.565 | 212.933 |
+| 512 | 8 | 16.048 | 88.721 | 223.591 |
+| 512 | 16 | 16.138 | 93.642 | 227.484 |
+| 512 | 32 | 16.503 | 97.017 | 232.125 |
+| 1024 | 1 | 2.285 | 19.610 | 38.195 |
+| 1024 | 2 | 2.294 | 19.379 | 39.779 |
+| 1024 | 4 | 2.301 | 20.388 | 40.707 |
+| 1024 | 8 | 2.341 | 21.046 | 41.022 |
+
+Order changes introduced zero additional error. Against PyTorch, the
+maximum relative L2 was below 0.055% for ONNX Runtime and 0.354% for
+TensorRT. These checks use two distinct photos. Larger batches do not
+increase the diversity of this quality sample. At 512, TensorRT batch
+eight delivered 96% of the batch-32 throughput in about one quarter of
+the batch latency. At 1024, batch two delivered 97% of the batch-eight
+throughput. The grid ends at batch eight for 1024 because the reference
+attention matrix grows quadratically with token count. No larger-batch
+failure or throughput ceiling was established.
