@@ -121,3 +121,32 @@ the matched PyTorch reference was 0.051% for ONNX Runtime and 0.257%
 for TensorRT, rounded up. The report also measures changes against the
 same backend's single-photo outputs. Comparison reductions use FP64
 outside the timed section. These results cover the encoder alone.
+
+### Reduced-precision attention
+
+With the trained checkpoint, add `--attention fp16 --precision fp16`
+to build.py or append `fp16` after the builder level in the photo_grid.py
+commands. Use a fresh output folder. The modelpnt actions are mha512
+and mha1024. The original attention mode stays the default.
+
+After the rotary transform, the attention core takes FP16 queries, keys
+and values, then returns FP32 features. TensorRT parses standard ONNX.
+ONNX Runtime gets a separate graph with one MultiHeadAttention node per
+layer. The builder checks the count and rejects mismatches.
+
+[Measurements](results/attention-photos.json) use the same native
+crops and A100 protocol as the projection-only experiment above.
+Speedup compares each runtime with its own projection-only result.
+
+| Pixels | Batch | ORT images/s | ORT speedup | TRT images/s | TRT speedup |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 512 | 1 | 49.40 | 1.59× | 127.42 | 2.14× |
+| 512 | 2 | 78.04 | 2.04× | 149.34 | 2.35× |
+| 1024 | 1 | 19.47 | 4.75× | 37.69 | 6.04× |
+| 1024 | 2 | 19.38 | 4.73× | 40.11 | 6.42× |
+
+All four variants passed both photo orders with 24 fused ONNX Runtime
+attention nodes. Maximum per-image relative L2 was 0.055% for ONNX Runtime
+and 0.354% for TensorRT, rounded up. Faster attention increased the maximum
+feature difference for both runtimes. These timings measure encoder
+execution only. Validate downstream geometry before selecting a variant.

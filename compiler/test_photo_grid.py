@@ -15,6 +15,13 @@ class EncoderPhotos(unittest.TestCase):
             with self.assertRaises(ValueError):
                 Profile(image_size=n)
 
+    def test_attention_identity(self):
+        self.assertNotEqual(Profile().identity({}), Profile(attention="fp16").identity({}))
+        with self.assertRaises(ValueError):
+            Profile(attention="fp16", precision="bf16")
+        with self.assertRaises(ValueError):
+            Profile(attention="unknown")
+
     def test_order(self):
         images = torch.zeros(2, 3, 512, 512)
         images[1].fill_(1)

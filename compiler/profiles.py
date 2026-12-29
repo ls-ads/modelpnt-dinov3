@@ -23,12 +23,15 @@ class Profile:
     workspace_mib: int = 4096
     repeats: int = 15
     image_size: int = 512
+    attention: str = "standard"
 
     @property
     def tokens(self):
         return 5 + (self.image_size//16)**2
 
     def __post_init__(self):
+        if self.attention not in ("standard", "fp16") or (self.attention == "fp16" and self.precision != "fp16"):
+            raise ValueError("FP16 attention requires FP16 projections")
         if type(self.image_size) is not int or self.image_size not in (512, 1024):
             raise ValueError("expected a 512 or 1024 square image")
         if self.precision not in ("fp32", "fp16", "bf16"):

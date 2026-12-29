@@ -36,8 +36,8 @@ def ordered(outputs, profile):
     return outputs[0], delta
 
 
-def run(weights, folder, crops, size, batch, level):
-    profile = Profile(image_size=size, batch=batch, level=level, precision="fp16")
+def run(weights, folder, crops, size, batch, level, attention="standard"):
+    profile = Profile(image_size=size, batch=batch, level=level, precision="fp16", attention=attention)
     photos = load_file(str(crops))["native"]
     cases = samples(photos, profile)
     outputs = {}
@@ -48,6 +48,7 @@ def run(weights, folder, crops, size, batch, level):
     with redirect_stdout(sys.stderr):
         report = build(adapter, weights, folder, profile, cases=cases, capture=capture)
     result = dict(batch=batch, size=size, tokens=profile.tokens, state=report["state"])
+    result.update(attention=attention, fused_ort_layers=report.get("attention_layers", 0))
     vectors = {}
     for key in ("native", "onnx", "trt"):
         features, order_error = ordered(outputs[key], profile)
@@ -67,4 +68,4 @@ def run(weights, folder, crops, size, batch, level):
 
 
 if __name__ == "__main__":
-    run(*map(Path, sys.argv[1:4]), *map(int, sys.argv[4:]))
+    run(*map(Path, sys.argv[1:4]), *map(int, sys.argv[4:7]), *sys.argv[7:])

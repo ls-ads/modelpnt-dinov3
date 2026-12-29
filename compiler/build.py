@@ -56,6 +56,20 @@ def build(adapter, root, out, profile, *, cases=None, capture=None):
                               input_names=[f"x{i}" for i in range(len(samples[0]))],
                               output_names=["result"], dynamo=False, external_data=True)
             onnx.checker.check_model(str(graph))
+            if profile.attention == "fp16":
+                # The TensorRT input stays standard ONNX. ORT gets its own
+                # fused CUDA operator graph from the same projection weights.
+                adapter.configure_attention(candidate, fused=True)
+                ort_graph = graph.with_name("attention.onnx")
+                torch.onnx.export(candidate, samples[0], str(ort_graph), opset_version=18,
+                                  input_names=["x0"], output_names=["result"], dynamo=False,
+                                  external_data=True, custom_opsets={"com.microsoft": 1})
+                onnx.checker.check_model(str(ort_graph))
+                nodes = onnx.load(ort_graph, load_external_data=False).graph.node
+                count = sum(n.domain == "com.microsoft" and n.op_type == "MultiHeadAttention" for n in nodes)
+                if count != 24:
+                    raise ValueError("expected 24 fused attention layers")
+                record.update(ort_graph=ort_graph.name, attention_layers=count)
             record["state"] = "benchmark"
             if capture is not None:
                 capture("native", references)
