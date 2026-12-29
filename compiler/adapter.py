@@ -1,4 +1,4 @@
-"""DINOv3 ViT-L/16 conditioning as used by the TRELLIS.2 512 pipeline."""
+"""DINOv3 ViT-L/16 conditioning as used by the TRELLIS.2 512 and 1024 pipelines."""
 from profiles import verify_file
 
 MODEL = "facebook/dinov3-vitl16-pretrain-lvd1689m"
@@ -25,7 +25,7 @@ def load(root, profile):
 def features(model, profile):
     import torch
     model.eval().cuda()
-    sample = torch.randn(profile.batch, 3, 512, 512, device="cuda")
+    sample = torch.randn(profile.batch, 3, profile.image_size, profile.image_size, device="cuda")
 
     class Features(torch.nn.Module):
         def __init__(self):
@@ -50,6 +50,8 @@ def features(model, profile):
         for layer in model.layer:
             hidden = layer(hidden, position_embeddings=pos)
         expected = torch.nn.functional.layer_norm(hidden, (1024,))
+        if expected.shape != (profile.batch, profile.tokens, 1024):
+            raise ValueError("unexpected encoder token shape")
         torch.testing.assert_close(wrapper(sample), expected)
     return wrapper, [(sample,), (sample.flip(-1).contiguous(),)]
 

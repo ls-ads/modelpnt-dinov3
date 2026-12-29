@@ -22,8 +22,15 @@ class Profile:
     level: int = 5
     workspace_mib: int = 4096
     repeats: int = 15
+    image_size: int = 512
+
+    @property
+    def tokens(self):
+        return 5 + (self.image_size//16)**2
 
     def __post_init__(self):
+        if type(self.image_size) is not int or self.image_size not in (512, 1024):
+            raise ValueError("expected a 512 or 1024 square image")
         if self.precision not in ("fp32", "fp16", "bf16"):
             raise ValueError("unsupported precision")
         if self.batch not in (1, 2, 4, 8, 16, 32):

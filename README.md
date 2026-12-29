@@ -1,6 +1,6 @@
 # modelpnt-dinov3
 
-Experimental 512-pixel TRELLIS.2 conditioning encoder. Obtain authorized
+Experimental 512- and 1024-pixel TRELLIS.2 conditioning encoder. Obtain authorized
 [ViT-L/16 weights](https://huggingface.co/facebook/dinov3-vitl16-pretrain-lvd1689m)
 at the revision in compiler/model.json. Supply config.json and
 model.safetensors. Inputs are normalized RGB tensors. Contract tests alone
@@ -80,3 +80,44 @@ Use batch 16 when the smaller workspace or shorter latency matters.
 ```sh
 python build.py --weights /tmp/checkpoint --out /tmp/wide --precision fp16 --batch 32 --level 3 --workspace-mib 12288
 ```
+
+## Foreground photo grid
+
+Set `--image-size 512` (default) or `--image-size 1024` in build.py.
+The profile includes resolution in the artifact identity. The encoder
+returns 1029 or 4101 tokens respectively, each of width 1024.
+
+For the [two-photo benchmark](results/photo-grid.json), run the modelpnt
+nativephoto mask action at 512 and crop1024 mask action at 1024. Both
+start with the same full-size originals. Then run photos512 and photos1024
+using this repository. Equivalent encoder commands from compiler/ are
+
+```sh
+for size in 512 1024; do
+  work=/content/modelpnt-compile/reference
+  if [ "$size" = 1024 ]; then work=/content/modelpnt-compile/reference1024; fi
+  out=$(mktemp -d)
+  for batch in 1 2; do
+    python photo_grid.py /tmp/checkpoint "$out" "$work/crops.safetensors" "$size" "$batch" 3
+  done
+done
+```
+
+The table shows images per second on an A100-SXM4 40 GB. Timings are
+medians of 15 warm measurements after three warmups. PyTorch uses FP32
+math attention. The compiled profiles use FP16 linear projections,
+FP32 residuals and normalization, and TensorRT builder level 3.
+
+| Pixels | Batch | PyTorch | ONNX Runtime | TensorRT |
+| ---: | ---: | ---: | ---: | ---: |
+| 512 | 1 | 13.455 | 31.089 | 59.434 |
+| 512 | 2 | 14.370 | 38.312 | 63.657 |
+| 1024 | 1 | 2.280 | 4.096 | 6.237 |
+| 1024 | 2 | 2.289 | 4.101 | 6.247 |
+
+Reversing the batch and restoring original order gave identical tensors
+in all three backends. The maximum per-photo relative L2 difference from
+the matched PyTorch reference was 0.051% for ONNX Runtime and 0.257%
+for TensorRT, rounded up. The report also measures changes against the
+same backend's single-photo outputs. Comparison reductions use FP64
+outside the timed section. These results cover the encoder alone.

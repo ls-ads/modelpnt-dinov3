@@ -49,6 +49,17 @@ class Contract(unittest.TestCase):
         with self.assertRaises(ValueError):
             compare(torch, ref*float("nan"), ref)
 
+    def test_long_vectors(self):
+        import torch
+        from engines import compare
+        v = torch.linspace(-1., 1., 1029*1024)[None]
+        self.assertAlmostEqual(compare(torch, v, v)["cosine_min"], 1., places=10)
+        shifted = v + .01
+        expected = torch.nn.functional.cosine_similarity(v.double(), shifted.double()).item()
+        self.assertAlmostEqual(compare(torch, shifted, v)["cosine_min"], expected, places=10)
+        with self.assertRaises(ValueError):
+            compare(torch, v, v*float("nan"))
+
     def test_manifest(self):
         definition = json.loads(Path(__file__).with_name("model.json").read_bytes())
         self.assertEqual(definition["revision"], adapter.REVISION)

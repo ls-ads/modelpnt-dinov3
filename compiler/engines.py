@@ -103,12 +103,18 @@ def trt_runner(torch, graph, output, profile, facts):
 
 
 def compare(torch, y, ref):
-    if y.shape != ref.shape or y.device != ref.device or not torch.isfinite(y).all().item():
+    if (y.shape != ref.shape or y.device != ref.device or not torch.isfinite(y).all().item()
+            or not torch.isfinite(ref).all().item()):
         raise ValueError("invalid output")
-    a, b = y.float().flatten(1), ref.float().flatten(1)
-    return dict(cosine_min=torch.nn.functional.cosine_similarity(a, b, dim=1).amin().item(),
-                max_abs=(a-b).abs().amax().item(),
-                relative_l2_max=((a-b).norm(dim=1)/b.norm(dim=1).clamp_min(1e-8)).amax().item())
+    # Millions of elements per photo can put FP32 cosine above one.
+    # Keep double-precision validation outside the inference timing loop.
+    a, b = y.double().flatten(1), ref.double().flatten(1)
+    norm = b.norm(dim=1).clamp_min(1e-8)
+    cosine = (a*b).sum(1) / (a.norm(dim=1).clamp_min(1e-8)*norm)
+    delta = a-b
+    return dict(cosine_min=cosine.clamp(-1., 1.).amin().item(),
+                max_abs=delta.abs().amax().item(),
+                relative_l2_max=(delta.norm(dim=1)/norm).amax().item())
 
 
 def measure(torch, runner, args, count):
@@ -127,7 +133,7 @@ def measure(torch, runner, args, count):
     return dict(cuda_median_ms=ms, samples=count, items_per_second=1000*args[0].shape[0]/ms)
 
 
-def benchmark(torch, template, graph, samples, references, profile, record):
+def benchmark(torch, template, graph, samples, references, profile, record, capture=None):
     factories = dict(onnx=lambda f: onnx_runner(torch, graph, template, f),
                      trt=lambda f: trt_runner(torch, graph, template, profile, f))
     for key, create in factories.items():
@@ -137,7 +143,11 @@ def benchmark(torch, template, graph, samples, references, profile, record):
             runner = create(facts)
             facts.update(build_s=time.monotonic()-start, state="validate")
             try:
-                scores = [compare(torch, runner(*args), ref) for args, ref in zip(samples, references, strict=True)]
+                outputs = [runner(*args).clone() for args in samples]
+                scores = [compare(torch, y, ref) for y, ref in zip(outputs, references, strict=True)]
+                if capture is not None:
+                    capture(key, outputs)
+                del outputs
                 facts.update(parity=scores, state="measure")
                 facts.update(measure(torch, runner, samples[0], profile.repeats))
                 ok = all(s["cosine_min"] >= .999 and s["relative_l2_max"] <= .02 for s in scores)

@@ -11,7 +11,7 @@ from engines import explicit_stream, benchmark, compare, measure
 from profiles import Profile, digest
 
 
-def build(adapter, root, out, profile):
+def build(adapter, root, out, profile, *, cases=None, capture=None):
     import torch
     import onnx
 
@@ -26,6 +26,10 @@ def build(adapter, root, out, profile):
                  python=platform.python_version(), onnx=onnx.__version__,
                  ort=version("onnxruntime-gpu"), trt=version("tensorrt-cu12-bindings"),
                  sources={p.name: digest(p) for p in sorted(Path(__file__).parent.glob("*.py"))})
+    if cases is not None:
+        import hashlib
+        facts["input_digests"] = [hashlib.sha256(x.contiguous().numpy().tobytes()).hexdigest()
+                                  for (x,) in cases]
     folder = out/profile.identity(facts)
     folder.mkdir(parents=True, exist_ok=False)
     record = dict(profile=asdict(profile), provenance=facts, state="load")
@@ -34,6 +38,8 @@ def build(adapter, root, out, profile):
         with explicit_stream(torch), torch.no_grad(), torch.nn.attention.sdpa_kernel(torch.nn.attention.SDPBackend.MATH):
             torch.manual_seed(42)
             model, samples = adapter.load(root, profile)
+            if cases is not None:
+                samples = [(x.cuda(),) for (x,) in cases]
             model.eval().cuda()
             if len(samples) < 2 or any(args[0].shape[0] != profile.batch for args in samples):
                 raise ValueError("need multiple representative batches")
@@ -51,7 +57,9 @@ def build(adapter, root, out, profile):
                               output_names=["result"], dynamo=False, external_data=True)
             onnx.checker.check_model(str(graph))
             record["state"] = "benchmark"
-            benchmark(torch, references[0], graph, samples, references, profile, record)
+            if capture is not None:
+                capture("native", references)
+            benchmark(torch, references[0], graph, samples, references, profile, record, capture)
             record["state"] = ("pass" if all(record[k]["state"] == "pass" for k in ("onnx","trt"))
                                else "rejected")
     except Exception as exc:
